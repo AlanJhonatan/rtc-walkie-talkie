@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "dev:server": "pnpm --filter @rtc-walkie-talkie/server dev",
-    "dev:web": "pnpm --filter rct-walkie-talkie-vanilla-ts dev",
+    "dev:web": "pnpm --filter rtc-walkie-talkie-react dev",
     "build": "pnpm -r build"
   },
   "keywords": [],
