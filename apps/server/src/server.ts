@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import { WebSocket, WebSocketServer } from 'ws';
 
-const key = readFileSync('key.pem')
-const cert = readFileSync('cert.pem')
+const key = readFileSync('key.pem');
+const cert = readFileSync('cert.pem');
 
 const server = createServer({ key, cert }, (req, res) => {
   if (req.method === 'GET' && (req.url === '/status' || req.url === '/health')) {
@@ -18,23 +18,70 @@ const server = createServer({ key, cert }, (req, res) => {
 
 const wss = new WebSocketServer({ server });
 
-wss.on('connection', (ws: WebSocket) => {
-  // console.log('CONNECTION', ws);
-  
-  ws.on('message', (data) => {
-    const payload = data.toString();
+interface ClientEntry {
+  ws: WebSocket;
+  name: string;
+}
 
-    wss.clients.forEach((client) => {
-      if (client !== ws && client.readyState === WebSocket.OPEN) {
-        client.send(payload);
-      }
-    });
-    
+const clients = new Map<string, ClientEntry>();
+
+function broadcastUsersList(): void {
+  const users = Array.from(clients.entries()).map(([id, entry]) => ({
+    id,
+    name: entry.name,
+  }));
+  const payload = JSON.stringify({ type: 'users-list', users });
+
+  for (const { ws } of clients.values()) {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(payload);
+    }
+  }
+}
+
+function findUserIdBySocket(targetWs: WebSocket): string | undefined {
+  for (const [id, entry] of clients.entries()) {
+    if (entry.ws === targetWs) {
+      return id;
+    }
+  }
+  return undefined;
+}
+
+wss.on('connection', (ws: WebSocket) => {
+  ws.on('message', (data) => {
+    let msg: Record<string, unknown>;
+    try {
+      msg = JSON.parse(data.toString()) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+
+    if (msg.type === 'register' && typeof msg.id === 'string' && typeof msg.name === 'string') {
+      clients.set(msg.id, { ws, name: msg.name.trim() || 'Operador' });
+      broadcastUsersList();
+      return;
+    }
+
+    const to = typeof msg.to === 'string' ? msg.to : undefined;
+    if (!to) return;
+
+    const target = clients.get(to);
+    if (!target || target.ws.readyState !== WebSocket.OPEN) return;
+
+    const from = findUserIdBySocket(ws);
+    target.ws.send(JSON.stringify({ ...msg, from }));
+  });
+
+  ws.on('close', () => {
+    const id = findUserIdBySocket(ws);
+    if (id) {
+      clients.delete(id);
+      broadcastUsersList();
+    }
   });
 });
 
 server.listen({ port: 8080, host: '0.0.0.0' }, () => {
-  console.log('Sinalização TS rodando na porta 8080');
+  console.log('Running on :8080');
 });
-
-// netsh interface portproxy add v4tov4 listenport=8080 listenaddress=0.0.0.0 connectport=8080 connectaddress=172.22.84.186
