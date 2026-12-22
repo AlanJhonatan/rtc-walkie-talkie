@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "base-ui": {
+      "commit": "319a0f1aac3b3580e736d457f217d716b356aa35",
+      "computedHash": "1bcd159f0c8a34ae0d413c1b3e0c71c873e1dac80727d22c9ab639ccfa8f4842",
+      "skillPath": "skills/base-ui/SKILL.md",
+      "source": "Jbmanllr/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
