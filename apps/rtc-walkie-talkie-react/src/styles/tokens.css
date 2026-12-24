@@ -1,0 +1,82 @@
+:root {
+  /* Assinatura / Brand */
+  --color-yellow-500: #F6C500;
+  --color-yellow-400: #FFD326;
+  --color-yellow-600: #D9AD00;
+  --color-yellow-100: #FFF8D6;
+
+  /* Tinta & Complementar */
+  --color-ink-950: #0C0C0C;
+  --color-plum-700: #58345F;
+  --color-plum-800: #422548;
+
+  /* Superfícies de Apoio */
+  --color-cream-50: #FAF8F2;
+  --color-white: #FFFFFF;
+
+  /* Estados Semânticos */
+  --color-success: #15803D;
+  --color-warning: #B45309;
+  --color-danger: #B91C1C;
+
+  /* Tokens Semânticos */
+  --bg-brand: var(--color-yellow-500);
+  --bg-brand-hover: var(--color-yellow-500);
+  --bg-brand-active: var(--color-yellow-500);
+  --bg-canvas: var(--color-cream-50);
+  --bg-surface: var(--color-white);
+  --bg-surface-tinted: var(--color-yellow-500);
+
+  --text-primary: var(--color-ink-950);
+  --text-secondary: var(--color-plum-700);
+  --text-inverse: var(--color-cream-50);
+
+  --border-subtle: rgba(12, 12, 12, 0.16);
+  --border-strong: var(--color-ink-950);
+  --border-width-brutal: 2px;
+  --shadow-brutal-sm: 2px 2px 0px var(--color-ink-950);
+  --shadow-brutal-md: 4px 4px 0px var(--color-ink-950);
+
+  --action-primary-bg: var(--color-yellow-500);
+  --action-primary-fg: var(--color-ink-950);
+  --action-secondary-bg: var(--color-white);
+  --action-secondary-fg: var(--color-ink-950);
+
+  /* Tipografia */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --text-hero: clamp(2.125rem, 7vw, 3rem);
+  --leading-hero: 1.02;
+  --tracking-hero: -0.04em;
+
+  --text-title: clamp(1.5rem, 4.5vw, 1.875rem);
+  --leading-title: 1.12;
+  --tracking-title: -0.03em;
+
+  --text-heading: 1.125rem;
+  --leading-heading: 1.25;
+  --tracking-heading: -0.015em;
+
+  --text-body: 1rem;
+  --leading-body: 1.48;
+
+  --text-mono-label: 0.75rem;
+  --leading-mono-label: 1.2;
+  --tracking-mono-label: 0.06em;
+
+  /* Espaçamento & Geometria */
+  --space-micro: 0.25rem;
+  --space-tight: 0.5rem;
+  --space-element: 1rem;
+  --space-card: 1.25rem;
+  --space-section: 2.25rem;
+  --space-screen: 1.25rem;
+
+  --radius-none: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-sheet: 0px;
+  --radius-full: 0px;
+}

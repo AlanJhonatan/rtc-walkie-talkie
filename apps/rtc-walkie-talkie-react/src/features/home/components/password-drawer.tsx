@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Lock, X } from 'lucide-react';
-import type { Channel } from '../data/mockChannels';
+import type { Channel } from '../../../data/mockChannels';
 
-interface PasswordDialogProps {
+interface PasswordDrawerProps {
   channel: Channel | null;
   onClose: () => void;
   onUnlock: (channel: Channel) => void;
 }
 
-export function PasswordDialog({ channel, onClose, onUnlock }: PasswordDialogProps) {
+export function PasswordDrawer({ channel, onClose, onUnlock }: PasswordDrawerProps) {
   const [password, setPassword] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
