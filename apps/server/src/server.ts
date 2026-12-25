@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import { WebSocket, WebSocketServer } from 'ws';
+import { handlePtt } from './handlers/ptt.handler.js';
+import { handleDisconnect, handleRegister } from './handlers/register.handler.js';
+import { handleSignaling } from './handlers/signaling.handler.js';
+import { clientMessageSchema } from './protocol/messages.js';
+import { ClientRegistry } from './state/client-registry.js';
+
+const HEARTBEAT_INTERVAL_MS = 30_000;
 
 const key = readFileSync('key.pem');
 const cert = readFileSync('cert.pem');
@@ -17,68 +24,62 @@ const server = createServer({ key, cert }, (req, res) => {
 });
 
 const wss = new WebSocketServer({ server });
+const registry = new ClientRegistry();
 
-interface ClientEntry {
-  ws: WebSocket;
-  name: string;
-}
-
-const clients = new Map<string, ClientEntry>();
-
-function broadcastUsersList(): void {
-  const users = Array.from(clients.entries()).map(([id, entry]) => ({
-    id,
-    name: entry.name,
-  }));
-  const payload = JSON.stringify({ type: 'users-list', users });
-
-  for (const { ws } of clients.values()) {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(payload);
-    }
+const heartbeat = setInterval(() => {
+  const removedAny = registry.sweepDeadConnections();
+  if (removedAny) {
+    registry.broadcast({
+      type: 'users-list',
+      users: registry.getUsersList(),
+    });
   }
-}
+}, HEARTBEAT_INTERVAL_MS);
 
-function findUserIdBySocket(targetWs: WebSocket): string | undefined {
-  for (const [id, entry] of clients.entries()) {
-    if (entry.ws === targetWs) {
-      return id;
-    }
-  }
-  return undefined;
-}
+wss.on('close', () => {
+  clearInterval(heartbeat);
+});
 
 wss.on('connection', (ws: WebSocket) => {
+  ws.on('pong', () => {
+    registry.markAlive(ws);
+  });
+
   ws.on('message', (data) => {
-    let msg: Record<string, unknown>;
+    let rawJson: unknown;
     try {
-      msg = JSON.parse(data.toString()) as Record<string, unknown>;
+      rawJson = JSON.parse(data.toString());
     } catch {
       return;
     }
 
-    if (msg.type === 'register' && typeof msg.id === 'string' && typeof msg.name === 'string') {
-      clients.set(msg.id, { ws, name: msg.name.trim() || 'Operador' });
-      broadcastUsersList();
+    const parsed = clientMessageSchema.safeParse(rawJson);
+    if (!parsed.success) return;
+
+    const msg = parsed.data;
+    if (msg.type === 'register') {
+      handleRegister(msg, ws, registry);
       return;
     }
 
-    const to = typeof msg.to === 'string' ? msg.to : undefined;
-    if (!to) return;
+    const senderId = registry.getIdBySocket(ws);
+    if (!senderId) return;
 
-    const target = clients.get(to);
-    if (!target || target.ws.readyState !== WebSocket.OPEN) return;
-
-    const from = findUserIdBySocket(ws);
-    target.ws.send(JSON.stringify({ ...msg, from }));
+    switch (msg.type) {
+      case 'offer':
+      case 'answer':
+      case 'ice-candidate':
+        handleSignaling(msg, senderId, registry);
+        break;
+      case 'ptt-start':
+      case 'ptt-stop':
+        handlePtt(msg, senderId, registry);
+        break;
+    }
   });
 
   ws.on('close', () => {
-    const id = findUserIdBySocket(ws);
-    if (id) {
-      clients.delete(id);
-      broadcastUsersList();
-    }
+    handleDisconnect(ws, registry);
   });
 });
 
