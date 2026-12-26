@@ -1,5 +1,5 @@
-import { Lock, Radio, Users } from 'lucide-react';
-import type { Channel } from '../../../data/mockChannels';
+import { Lock, Radio, Users } from "lucide-react";
+import type { Channel } from "../../../data/mockChannels";
 
 interface ChannelListProps {
   channels: Channel[];
@@ -14,9 +14,9 @@ export function ChannelList({ channels, totalOnline, onJoinClick }: ChannelListP
         <h2
           className="font-display font-bold text-[var(--text-primary)]"
           style={{
-            fontSize: 'var(--text-heading)',
-            lineHeight: 'var(--leading-heading)',
-            letterSpacing: 'var(--tracking-heading)',
+            fontSize: "var(--text-heading)",
+            lineHeight: "var(--leading-heading)",
+            letterSpacing: "var(--tracking-heading)",
           }}
         >
           Nearby channels
@@ -28,10 +28,7 @@ export function ChannelList({ channels, totalOnline, onJoinClick }: ChannelListP
 
       <ul className="space-y-3">
         {channels.map((channel) => (
-          <li
-            key={channel.id}
-            className="brutal-card flex items-center justify-between gap-3 p-4"
-          >
+          <li key={channel.id} className="brutal-card flex items-center justify-between gap-3 p-4">
             <div className="flex min-w-0 items-start gap-3">
               <div
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[#0C0C0C] bg-[var(--bg-surface-tinted)]"

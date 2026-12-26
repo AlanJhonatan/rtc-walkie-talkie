@@ -1,7 +1,8 @@
+import { Avatar } from '@base-ui/react/avatar';
 import { useEffect, useState } from 'react';
 import { VolumeControl } from '../../components/ui/volume-control';
 import type { Channel } from '../../data/mockChannels';
-import { formatDuration } from '../../lib/format';
+import { formatDuration, getInitials } from '../../lib/format';
 import { ChannelHeader } from './components/channel-header';
 import { ParticipantsStrip } from './components/participants-strip';
 import { PttButton } from './components/ptt-button';
@@ -69,17 +70,28 @@ export function OnChannelScreen({
         channelName={channel.name}
         channelCode={channel.code}
         participantCount={allParticipants.length}
-        displayName={displayName}
         onLeave={onLeave}
         onOpenDetails={onOpenDetails}
       />
 
       <div className="flex items-center justify-between border-b-2 border-[#0C0C0C] bg-[var(--bg-surface)] px-5 py-2.5 text-xs">
-        <span className="font-mono-tabular font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-          On channel
-        </span>
+        <div className="flex items-center gap-2">
+          <Avatar.Root className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-full)] border-2 border-[#0C0C0C] bg-[var(--bg-surface)] font-display text-xs font-bold text-[var(--text-primary)]">
+            <Avatar.Fallback>{getInitials(displayName)}</Avatar.Fallback>
+          </Avatar.Root>
+          <span className="font-display text-sm font-bold text-[var(--text-primary)]">
+            {displayName}
+          </span>
+        </div>
         <span className="font-mono-tabular text-sm font-semibold text-[var(--text-primary)]">
           {formatDuration(elapsedSeconds)}
+        </span>
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 font-semibold uppercase text-[var(--color-success)]">
+          <span
+            className="h-2 w-2 rounded-[var(--radius-full)] bg-[var(--color-success)]"
+            aria-hidden="true"
+          />
+          Connected
         </span>
       </div>
 
