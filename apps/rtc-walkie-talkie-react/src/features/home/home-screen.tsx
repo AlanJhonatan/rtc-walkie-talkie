@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import type { Channel } from '../../data/mockChannels';
-import { ChannelList } from './components/channel-list';
-import { DisplayNameCard } from './components/display-name-card';
-import { PasswordDrawer } from './components/password-drawer';
+import { useState } from "react";
+import type { Channel } from "../../data/mockChannels";
+import { ChannelList } from "./components/channel-list";
+import { DisplayNameCard } from "./components/display-name-card";
+import { PasswordDrawer } from "./components/password-drawer";
 
 interface HomeScreenProps {
   displayName: string;
@@ -36,7 +36,7 @@ export function HomeScreen({
           <span className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)]">
             Raddim
           </span>
-          <span className="brutal-badge inline-flex items-center gap-1.5 bg-[var(--bg-surface)] px-2.5 py-1 font-semibold uppercase text-[var(--color-success)]">
+          <span className="inline-flex items-center gap-1.5 px-2.5 font-semibold uppercase text-[var(--color-success)]">
             <span
               className="h-2 w-2 rounded-[var(--radius-full)] bg-[var(--color-success)]"
               aria-hidden="true"
@@ -53,9 +53,9 @@ export function HomeScreen({
             <h1
               className="font-display font-bold text-[var(--text-primary)]"
               style={{
-                fontSize: 'var(--text-hero)',
-                lineHeight: 'var(--leading-hero)',
-                letterSpacing: 'var(--tracking-hero)',
+                fontSize: "var(--text-hero)",
+                lineHeight: "var(--leading-hero)",
+                letterSpacing: "var(--tracking-hero)",
               }}
             >
               Pick a channel
@@ -65,10 +65,7 @@ export function HomeScreen({
             </p>
           </section>
 
-          <DisplayNameCard
-            displayName={displayName}
-            onSaveDisplayName={onSaveDisplayName}
-          />
+          <DisplayNameCard displayName={displayName} onSaveDisplayName={onSaveDisplayName} />
 
           <ChannelList
             channels={channels}
