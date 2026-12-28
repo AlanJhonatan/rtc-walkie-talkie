@@ -8,8 +8,8 @@ Crie uma interface web **mobile first** para um aplicativo de walkie-talkie, usa
 - No celular, ocupar toda a largura e altura disponíveis.
 - Em telas maiores, manter o aplicativo centralizado em uma coluna estreita, sem expandir o conteúdo para um layout de dashboard.
 - Não criar página de vendas, seção promocional, métricas comerciais, menu lateral ou qualquer estrutura típica de SaaS.
-- Não definir cores, gradientes, sombras, efeitos de vidro, tipografia ou acabamento visual.
-- Entregar apenas a estrutura, a hierarquia dos elementos, os espaçamentos necessários, os estados e as interações.
+- Não definir cores ou acabamentos fora dos tokens: seguir estritamente o `DESIGN.md` (neo-brutalista, cantos vivos `0px`, amarelo `#F6C500` nos fundos de marca e ações primárias, bordas sólidas `2px solid #0C0C0C`).
+- Entregar a estrutura, hierarquia dos elementos, espaçamentos assimétricos, estados, interações e arquitetura feature-based descrita no `GEMINI.md`.
 - Usar conteúdo fictício simples para nomes de pessoas e canais.
 
 ## Tela 1 — Home
@@ -70,18 +70,14 @@ Construir uma tela inicial em coluna única com esta ordem:
 Criar a tela principal da conversa, ocupando toda a altura do aplicativo, com esta estrutura:
 
 1. **Barra superior do canal**
-   - Botão circular para sair ou voltar à home.
-   - Nome do canal.
-   - Código do canal.
-   - Quantidade de participantes.
-   - Nome do usuário atual.
-   - Avatar do usuário atual.
-   - Indicador “Connected”.
+   - Botão para sair ou voltar à home.
+   - Título unificado `{channel.name} | {channel.code}` e quantidade de participantes.
    - Botão de informações que abre a tela “Channel details”.
 
-2. **Linha de duração**
-   - Rótulo “On channel”.
-   - Cronômetro no formato `HH:MM:SS`, iniciado ao entrar no canal.
+2. **Linha de duração e status do usuário**
+   - Avatar e nome do usuário atual à esquerda.
+   - Cronômetro no formato `HH:MM:SS` no centro, iniciado ao entrar no canal.
+   - Indicador “Connected” à direita.
 
 3. **Estado atual**
    - Indicador central “Channel is clear”.
