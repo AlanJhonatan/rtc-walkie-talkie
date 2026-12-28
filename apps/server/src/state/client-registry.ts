@@ -1,18 +1,30 @@
 import { WebSocket } from 'ws';
-import type { ServerMessage } from '../protocol/messages.js';
+import type { ChannelSummary, ServerMessage } from '../protocol/messages.js';
 
 export interface ClientEntry {
   ws: WebSocket;
   name: string;
   isAlive: boolean;
+  channelId?: string;
+}
+
+interface ChannelDefinition {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  locked: boolean;
 }
 
 export class ClientRegistry {
   private readonly clients = new Map<string, ClientEntry>();
   private readonly socketToId = new WeakMap<WebSocket, string>();
+  private readonly channels = new Map<string, ChannelDefinition>();
 
   register(id: string, name: string, ws: WebSocket): void {
     const existing = this.clients.get(id);
+    const previousChannelId = existing?.channelId;
+
     if (existing && existing.ws !== ws) {
       this.socketToId.delete(existing.ws);
       if (existing.ws.readyState === WebSocket.OPEN) {
@@ -20,24 +32,67 @@ export class ClientRegistry {
       }
     }
 
-    this.clients.set(id, { ws, name, isAlive: true });
+    this.clients.set(id, { ws, name, isAlive: true, channelId: previousChannelId });
     this.socketToId.set(ws, id);
   }
 
-  unregisterBySocket(ws: WebSocket): string | undefined {
+  unregisterBySocket(ws: WebSocket): { id: string; channelId?: string } | undefined {
     const id = this.socketToId.get(ws);
     if (!id) return undefined;
 
     this.socketToId.delete(ws);
     const current = this.clients.get(id);
+    const channelId = current?.channelId;
     if (current?.ws === ws) {
       this.clients.delete(id);
     }
-    return id;
+    return { id, channelId };
   }
 
   getIdBySocket(ws: WebSocket): string | undefined {
     return this.socketToId.get(ws);
+  }
+
+  getChannelByUser(userId: string): string | undefined {
+    return this.clients.get(userId)?.channelId;
+  }
+
+  joinChannel(
+    userId: string,
+    channelId: string,
+    password?: string,
+  ): { ok: true; previousChannelId?: string } | { ok: false; error: string } {
+    const entry = this.clients.get(userId);
+    if (!entry) return { ok: false, error: 'Client not registered' };
+
+    let channel = this.channels.get(channelId);
+    if (!channel) {
+      channel = {
+        id: channelId,
+        code: channelId.toUpperCase(),
+        name: channelId,
+        description: '',
+        locked: Boolean(password && password.trim().length > 0),
+      };
+      this.channels.set(channelId, channel);
+    } else if (channel.locked && (!password || password.trim().length === 0)) {
+      return { ok: false, error: 'Password required for private channel' };
+    }
+
+    const previousChannelId = entry.channelId;
+    entry.channelId = channelId;
+    return { ok: true, previousChannelId };
+  }
+
+  leaveChannel(userId: string): string | undefined {
+    const entry = this.clients.get(userId);
+    if (!entry) return undefined;
+    const previousChannelId = entry.channelId;
+    entry.channelId = undefined;
+    if (previousChannelId && this.getUsersInChannel(previousChannelId).length === 0) {
+      this.channels.delete(previousChannelId);
+    }
+    return previousChannelId;
   }
 
   markAlive(ws: WebSocket): void {
@@ -68,10 +123,27 @@ export class ClientRegistry {
     return removedAny;
   }
 
-  getUsersList(): Array<{ id: string; name: string }> {
-    return Array.from(this.clients.entries()).map(([id, entry]) => ({
-      id,
-      name: entry.name,
+  getUsersInChannel(channelId: string): Array<{ id: string; name: string }> {
+    const users: Array<{ id: string; name: string }> = [];
+    for (const [id, entry] of this.clients.entries()) {
+      if (entry.channelId === channelId) {
+        users.push({ id, name: entry.name });
+      }
+    }
+    return users;
+  }
+
+  getChannelsSummary(): ChannelSummary[] {
+    const counts = new Map<string, number>();
+    for (const entry of this.clients.values()) {
+      if (entry.channelId) {
+        counts.set(entry.channelId, (counts.get(entry.channelId) ?? 0) + 1);
+      }
+    }
+
+    return Array.from(this.channels.values()).map((ch) => ({
+      ...ch,
+      participantCount: counts.get(ch.id) ?? 0,
     }));
   }
 
@@ -90,11 +162,19 @@ export class ClientRegistry {
     }
   }
 
-  broadcastExcept(excludeId: string, message: ServerMessage): void {
+  broadcastToChannel(
+    channelId: string,
+    message: ServerMessage,
+    excludeId?: string,
+  ): void {
     const payload = JSON.stringify(message);
-    for (const [id, { ws }] of this.clients.entries()) {
-      if (id !== excludeId && ws.readyState === WebSocket.OPEN) {
-        ws.send(payload);
+    for (const [id, entry] of this.clients.entries()) {
+      if (
+        entry.channelId === channelId &&
+        id !== excludeId &&
+        entry.ws.readyState === WebSocket.OPEN
+      ) {
+        entry.ws.send(payload);
       }
     }
   }

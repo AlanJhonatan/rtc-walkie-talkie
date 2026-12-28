@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import { WebSocket, WebSocketServer } from 'ws';
+import { handleJoinChannel, handleLeaveChannel } from './handlers/channel.handler.js';
 import { handlePtt } from './handlers/ptt.handler.js';
 import { handleDisconnect, handleRegister } from './handlers/register.handler.js';
 import { handleSignaling } from './handlers/signaling.handler.js';
@@ -30,8 +31,8 @@ const heartbeat = setInterval(() => {
   const removedAny = registry.sweepDeadConnections();
   if (removedAny) {
     registry.broadcast({
-      type: 'users-list',
-      users: registry.getUsersList(),
+      type: 'channels-list',
+      channels: registry.getChannelsSummary(),
     });
   }
 }, HEARTBEAT_INTERVAL_MS);
@@ -54,15 +55,20 @@ wss.on('connection', (ws: WebSocket) => {
     }
 
     const parsed = clientMessageSchema.safeParse(rawJson);
-    if (!parsed.success) return;
+    if (!parsed.success) {
+      console.warn('[ws] invalid payload:', rawJson);
+      return;
+    }
 
     const msg = parsed.data;
+    const senderId = registry.getIdBySocket(ws);
+    console.log(`[ws] <- ${msg.type}`, { from: senderId ?? 'unregistered', payload: msg });
+
     if (msg.type === 'register') {
       handleRegister(msg, ws, registry);
       return;
     }
 
-    const senderId = registry.getIdBySocket(ws);
     if (!senderId) return;
 
     switch (msg.type) {
@@ -74,6 +80,12 @@ wss.on('connection', (ws: WebSocket) => {
       case 'ptt-start':
       case 'ptt-stop':
         handlePtt(msg, senderId, registry);
+        break;
+      case 'join-channel':
+        handleJoinChannel(msg, senderId, registry);
+        break;
+      case 'leave-channel':
+        handleLeaveChannel(senderId, registry);
         break;
     }
   });

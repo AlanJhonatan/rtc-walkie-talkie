@@ -10,18 +10,34 @@ export function handleRegister(
   registry: ClientRegistry,
 ): void {
   registry.register(msg.id, msg.name, ws);
-  registry.broadcast({
-    type: 'users-list',
-    users: registry.getUsersList(),
+
+  registry.sendTo(msg.id, {
+    type: 'channels-list',
+    channels: registry.getChannelsSummary(),
   });
+
+  const currentChannelId = registry.getChannelByUser(msg.id);
+  if (currentChannelId) {
+    registry.broadcastToChannel(currentChannelId, {
+      type: 'users-list',
+      users: registry.getUsersInChannel(currentChannelId),
+    });
+  }
 }
 
 export function handleDisconnect(ws: WebSocket, registry: ClientRegistry): void {
-  const removedId = registry.unregisterBySocket(ws);
-  if (removedId) {
-    registry.broadcast({
+  const removed = registry.unregisterBySocket(ws);
+  if (!removed) return;
+
+  if (removed.channelId) {
+    registry.broadcastToChannel(removed.channelId, {
       type: 'users-list',
-      users: registry.getUsersList(),
+      users: registry.getUsersInChannel(removed.channelId),
     });
   }
+
+  registry.broadcast({
+    type: 'channels-list',
+    channels: registry.getChannelsSummary(),
+  });
 }

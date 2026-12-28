@@ -8,8 +8,15 @@ export function handlePtt(
   senderId: string,
   registry: ClientRegistry,
 ): void {
-  registry.broadcastExcept(senderId, {
-    type: msg.type,
-    from: senderId,
-  });
+  const channelId = registry.getChannelByUser(senderId);
+  if (!channelId) return;
+
+  registry.broadcastToChannel(
+    channelId,
+    {
+      type: msg.type,
+      from: senderId,
+    },
+    senderId,
+  );
 }
