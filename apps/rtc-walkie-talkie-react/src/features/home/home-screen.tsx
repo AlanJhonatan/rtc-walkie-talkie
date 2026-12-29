@@ -6,20 +6,22 @@ import { PasswordDrawer } from "./components/password-drawer";
 
 interface HomeScreenProps {
   displayName: string;
+  wsConnected: boolean;
+  onlineCount: number;
   onSaveDisplayName: (name: string) => void;
   channels: Channel[];
-  onJoinChannel: (channel: Channel) => void;
+  onJoinChannel: (channel: Channel, password?: string) => void;
 }
 
 export function HomeScreen({
   displayName,
+  wsConnected,
+  onlineCount,
   onSaveDisplayName,
   channels,
   onJoinChannel,
 }: HomeScreenProps) {
   const [lockedChannel, setLockedChannel] = useState<Channel | null>(null);
-
-  const totalOnline = channels.reduce((sum, ch) => sum + ch.participants.length, 0);
 
   const handleJoinClick = (channel: Channel) => {
     if (channel.locked) {
@@ -27,6 +29,20 @@ export function HomeScreen({
     } else {
       onJoinChannel(channel);
     }
+  };
+
+  const handleCreateChannel = () => {
+    const codeNum = Math.floor(100 + Math.random() * 900);
+    const id = `ch-${codeNum}`;
+    onJoinChannel({
+      id,
+      code: `CH-${codeNum}`,
+      name: `Channel ${codeNum}`,
+      description: 'Open radio channel.',
+      activity: 'Active now',
+      locked: false,
+      participants: [],
+    });
   };
 
   return (
@@ -69,8 +85,9 @@ export function HomeScreen({
 
           <ChannelList
             channels={channels}
-            totalOnline={totalOnline}
+            totalOnline={onlineCount}
             onJoinClick={handleJoinClick}
+            onCreateChannel={handleCreateChannel}
           />
         </div>
       </div>
@@ -83,9 +100,9 @@ export function HomeScreen({
       <PasswordDrawer
         channel={lockedChannel}
         onClose={() => setLockedChannel(null)}
-        onUnlock={(ch) => {
+        onUnlock={(ch, password) => {
           setLockedChannel(null);
-          onJoinChannel(ch);
+          onJoinChannel(ch, password);
         }}
       />
     </div>

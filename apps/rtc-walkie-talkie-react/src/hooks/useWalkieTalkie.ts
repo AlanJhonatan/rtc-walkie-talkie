@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import beepReceiveFinish from '../assets/beep-receive-finish.mp3';
+import beepReceiveStart from '../assets/beep-receive-start.mp3';
+import beepSendStart from '../assets/beep-send-start.mp3';
 import type { UserIdentity } from './useUserIdentity';
 
 export interface OnlineUser {
@@ -6,32 +9,42 @@ export interface OnlineUser {
   name: string;
 }
 
+export interface ChannelSummary {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  locked: boolean;
+  participantCount: number;
+}
+
 export type ConnectionState = 'idle' | 'negotiating' | 'connected';
 
-type SignalingMessage =
+type ServerMessage =
   | { type: 'users-list'; users: OnlineUser[] }
-  | { offer: RTCSessionDescriptionInit; from?: string }
-  | { answer: RTCSessionDescriptionInit; from?: string }
-  | { ice: RTCIceCandidateInit; from?: string };
+  | { type: 'channels-list'; channels: ChannelSummary[] }
+  | { type: 'channel-joined'; channelId: string }
+  | { type: 'channel-error'; message: string }
+  | { type: 'offer'; from: string; payload: RTCSessionDescriptionInit }
+  | { type: 'answer'; from: string; payload: RTCSessionDescriptionInit }
+  | { type: 'ice-candidate'; from: string; payload: RTCIceCandidateInit }
+  | { type: 'ptt-start' | 'ptt-stop'; from: string };
 
-function playBip(freq = 1800): void {
-  const ctx = new AudioContext();
-  const osc = ctx.createOscillator();
-  osc.frequency.value = freq;
-  osc.connect(ctx.destination);
-  osc.start();
-  setTimeout(() => {
-    osc.stop();
-    void ctx.close();
-  }, 120);
+function playSound(src: string): void {
+  const audio = new Audio(src);
+  void audio.play().catch(() => {
+    // Ignore autoplay restrictions before user interaction
+  });
 }
 
 export function useWalkieTalkie(identity: UserIdentity) {
   const [wsConnected, setWsConnected] = useState(false);
   const [users, setUsers] = useState<OnlineUser[]>([]);
+  const [channels, setChannels] = useState<ChannelSummary[]>([]);
   const [activePeer, setActivePeer] = useState<OnlineUser | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>('idle');
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [remoteSpeakerId, setRemoteSpeakerId] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -62,13 +75,9 @@ export function useWalkieTalkie(identity: UserIdentity) {
     dataChannelRef.current = ch;
     ch.onopen = () => {
       setConnectionState('connected');
-      playBip(2000);
     };
     ch.onclose = () => {
       cleanupPeer();
-    };
-    ch.onmessage = (e: MessageEvent<string>) => {
-      if (e.data === 'BEEP') playBip(1500);
     };
   }, [cleanupPeer]);
 
@@ -87,7 +96,11 @@ export function useWalkieTalkie(identity: UserIdentity) {
       pc.onicecandidate = (e: RTCPeerConnectionIceEvent) => {
         if (e.candidate && wsRef.current?.readyState === WebSocket.OPEN) {
           wsRef.current.send(
-            JSON.stringify({ ice: e.candidate.toJSON(), to: targetId }),
+            JSON.stringify({
+              type: 'ice-candidate',
+              to: targetId,
+              payload: e.candidate.toJSON(),
+            }),
           );
         }
       };
@@ -130,14 +143,31 @@ export function useWalkieTalkie(identity: UserIdentity) {
     };
 
     ws.onmessage = async (event: MessageEvent<string>) => {
-      const msg = JSON.parse(event.data) as SignalingMessage;
+      const msg = JSON.parse(event.data) as ServerMessage;
 
-      if ('type' in msg && msg.type === 'users-list') {
+      if (msg.type === 'users-list') {
         setUsers(msg.users.filter((u) => u.id !== identity.id));
         return;
       }
 
-      if ('offer' in msg && msg.from) {
+      if (msg.type === 'channels-list') {
+        setChannels(msg.channels);
+        return;
+      }
+
+      if (msg.type === 'ptt-start') {
+        setRemoteSpeakerId(msg.from);
+        playSound(beepReceiveStart);
+        return;
+      }
+
+      if (msg.type === 'ptt-stop') {
+        setRemoteSpeakerId((prev) => (prev === msg.from ? null : prev));
+        playSound(beepReceiveFinish);
+        return;
+      }
+
+      if (msg.type === 'offer') {
         const callerId = msg.from;
         const caller = usersRef.current.find((u) => u.id === callerId) ?? {
           id: callerId,
@@ -148,14 +178,14 @@ export function useWalkieTalkie(identity: UserIdentity) {
 
         const pc = createPeerConnection(callerId);
         await attachLocalAudio(pc);
-        await pc.setRemoteDescription(msg.offer);
+        await pc.setRemoteDescription(msg.payload);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        ws.send(JSON.stringify({ answer, to: callerId }));
-      } else if ('answer' in msg) {
-        await pcRef.current?.setRemoteDescription(msg.answer);
-      } else if ('ice' in msg) {
-        await pcRef.current?.addIceCandidate(msg.ice);
+        ws.send(JSON.stringify({ type: 'answer', to: callerId, payload: answer }));
+      } else if (msg.type === 'answer') {
+        await pcRef.current?.setRemoteDescription(msg.payload);
+      } else if (msg.type === 'ice-candidate') {
+        await pcRef.current?.addIceCandidate(msg.payload);
       }
     };
 
@@ -187,36 +217,60 @@ export function useWalkieTalkie(identity: UserIdentity) {
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      wsRef.current.send(JSON.stringify({ offer, to: user.id }));
+      wsRef.current.send(JSON.stringify({ type: 'offer', to: user.id, payload: offer }));
     },
     [attachLocalAudio, createPeerConnection, setupChannel],
   );
 
   const startSpeaking = useCallback(() => {
+    setIsSpeaking(true);
+    playSound(beepSendStart);
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'ptt-start' }));
+    }
     if (localTrackRef.current && dataChannelRef.current?.readyState === 'open') {
       localTrackRef.current.enabled = true;
-      setIsSpeaking(true);
-      playBip(1800);
       dataChannelRef.current.send('BEEP');
     }
   }, []);
 
   const stopSpeaking = useCallback(() => {
+    setIsSpeaking(false);
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'ptt-stop' }));
+    }
     if (localTrackRef.current && dataChannelRef.current?.readyState === 'open') {
       localTrackRef.current.enabled = false;
-      setIsSpeaking(false);
       dataChannelRef.current.send('BEEP');
+    }
+  }, []);
+
+  const joinChannel = useCallback((channelId: string, password?: string) => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(
+        JSON.stringify({ type: 'join-channel', channelId, password }),
+      );
+    }
+  }, []);
+
+  const leaveChannel = useCallback(() => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'leave-channel' }));
     }
   }, []);
 
   return {
     wsConnected,
     users,
+    channels,
     activePeer,
     connectionState,
     isSpeaking,
+    remoteSpeakerId,
     remoteAudioRef,
     callUser,
+    joinChannel,
+    leaveChannel,
     startSpeaking,
     stopSpeaking,
     hangUp: cleanupPeer,

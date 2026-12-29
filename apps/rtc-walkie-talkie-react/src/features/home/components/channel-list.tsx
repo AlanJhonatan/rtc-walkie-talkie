@@ -1,13 +1,19 @@
-import { Lock, Radio, Users } from "lucide-react";
+import { Lock, Plus, Radio, Users } from "lucide-react";
 import type { Channel } from "../../../data/mockChannels";
 
 interface ChannelListProps {
   channels: Channel[];
   totalOnline: number;
   onJoinClick: (channel: Channel) => void;
+  onCreateChannel: () => void;
 }
 
-export function ChannelList({ channels, totalOnline, onJoinClick }: ChannelListProps) {
+export function ChannelList({
+  channels,
+  totalOnline,
+  onJoinClick,
+  onCreateChannel,
+}: ChannelListProps) {
   return (
     <section className="mt-9">
       <div className="mb-4 flex items-baseline justify-between">
@@ -27,6 +33,16 @@ export function ChannelList({ channels, totalOnline, onJoinClick }: ChannelListP
       </div>
 
       <ul className="space-y-3">
+        <li>
+          <button
+            type="button"
+            onClick={onCreateChannel}
+            className="brutal-btn brutal-btn-primary flex w-full items-center justify-center gap-2 px-4 text-sm"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Start a new channel
+          </button>
+        </li>
         {channels.map((channel) => (
           <li key={channel.id} className="brutal-card flex items-center justify-between gap-3 p-4">
             <div className="flex min-w-0 items-start gap-3">
@@ -51,10 +67,10 @@ export function ChannelList({ channels, totalOnline, onJoinClick }: ChannelListP
                 <div className="font-mono-tabular flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                   <span className="inline-flex items-center gap-1">
                     <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                    {channel.participants.length}
+                    {channel.locked ? 0 : totalOnline}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span>{channel.activity}</span>
+                  <span>{channel.locked ? 'Locked' : totalOnline > 0 ? 'Active now' : 'Empty'}</span>
                 </div>
               </div>
             </div>

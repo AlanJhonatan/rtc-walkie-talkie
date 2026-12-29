@@ -1,7 +1,7 @@
 import { Avatar } from '@base-ui/react/avatar';
 import { useEffect, useState } from 'react';
 import { VolumeControl } from '../../components/ui/volume-control';
-import type { Channel } from '../../data/mockChannels';
+import type { Channel, Participant } from '../../data/mockChannels';
 import { formatDuration, getInitials } from '../../lib/format';
 import { ChannelHeader } from './components/channel-header';
 import { ParticipantsStrip } from './components/participants-strip';
@@ -10,8 +10,14 @@ import { PttButton } from './components/ptt-button';
 interface OnChannelScreenProps {
   channel: Channel;
   displayName: string;
+  wsConnected: boolean;
+  participants: Participant[];
+  isTalking: boolean;
+  remoteSpeakerName: string | null;
   volume: number;
   muted: boolean;
+  onStartTalking: () => void;
+  onStopTalking: () => void;
   onVolumeChange: (volume: number) => void;
   onToggleMute: () => void;
   onOpenDetails: () => void;
@@ -21,15 +27,20 @@ interface OnChannelScreenProps {
 export function OnChannelScreen({
   channel,
   displayName,
+  wsConnected,
+  participants,
+  isTalking,
+  remoteSpeakerName,
   volume,
   muted,
+  onStartTalking,
+  onStopTalking,
   onVolumeChange,
   onToggleMute,
   onOpenDetails,
   onLeave,
 }: OnChannelScreenProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [isTalking, setIsTalking] = useState(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -42,13 +53,13 @@ export function OnChannelScreen({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !e.repeat) {
         e.preventDefault();
-        setIsTalking(true);
+        onStartTalking();
       }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
         e.preventDefault();
-        setIsTalking(false);
+        onStopTalking();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -57,19 +68,20 @@ export function OnChannelScreen({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, []);
+  }, [onStartTalking, onStopTalking]);
 
-  const allParticipants = [
-    ...channel.participants,
-    { id: 'current-user', name: displayName, role: 'Listening' as const, online: true },
-  ];
+  const statusText = isTalking
+    ? 'You’re transmitting'
+    : remoteSpeakerName
+      ? `${remoteSpeakerName} is transmitting`
+      : 'Channel is clear';
 
   return (
     <div className="flex min-h-dvh flex-col justify-between bg-[var(--bg-canvas)]">
       <ChannelHeader
         channelName={channel.name}
         channelCode={channel.code}
-        participantCount={allParticipants.length}
+        participantCount={participants.length}
         onLeave={onLeave}
         onOpenDetails={onOpenDetails}
       />
@@ -86,12 +98,18 @@ export function OnChannelScreen({
         <span className="font-mono-tabular text-sm font-semibold text-[var(--text-primary)]">
           {formatDuration(elapsedSeconds)}
         </span>
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 font-semibold uppercase text-[var(--color-success)]">
+        <span
+          className={`inline-flex items-center gap-1.5 px-2 py-0.5 font-semibold uppercase ${
+            wsConnected ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]'
+          }`}
+        >
           <span
-            className="h-2 w-2 rounded-[var(--radius-full)] bg-[var(--color-success)]"
+            className={`h-2 w-2 rounded-[var(--radius-full)] ${
+              wsConnected ? 'bg-[var(--color-success)]' : 'bg-[var(--color-danger)]'
+            }`}
             aria-hidden="true"
           />
-          Connected
+          {wsConnected ? 'Connected' : 'Offline'}
         </span>
       </div>
 
@@ -99,23 +117,23 @@ export function OnChannelScreen({
         <div>
           <span
             className={`brutal-badge inline-block px-3 py-1 font-semibold uppercase ${
-              isTalking
+              isTalking || remoteSpeakerName
                 ? 'bg-[#0C0C0C] text-[var(--bg-brand)]'
                 : 'bg-[var(--bg-surface)] text-[var(--text-primary)]'
             }`}
             role="status"
           >
-            {isTalking ? 'You’re transmitting' : 'Channel is clear'}
+            {statusText}
           </span>
         </div>
 
-        <ParticipantsStrip participants={allParticipants} />
+        <ParticipantsStrip participants={participants} />
       </div>
 
       <PttButton
         isTalking={isTalking}
-        onStartTalking={() => setIsTalking(true)}
-        onStopTalking={() => setIsTalking(false)}
+        onStartTalking={onStartTalking}
+        onStopTalking={onStopTalking}
       />
 
       <section className="border-t-2 border-[#0C0C0C] bg-[var(--bg-surface)] px-5 pt-4 pb-3.5 space-y-4">

@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import type { Channel } from '../../data/mockChannels';
+import type { Channel, Participant } from '../../data/mockChannels';
 import { ChannelCodeCard } from './components/channel-code-card';
 import { ChannelSummaryCard } from './components/channel-summary-card';
 import { ParticipantsList } from './components/participants-list';
@@ -7,7 +7,7 @@ import { RadioPreferencesCard } from './components/radio-preferences-card';
 
 interface ChannelDetailsScreenProps {
   channel: Channel;
-  displayName: string;
+  participants: Participant[];
   volume: number;
   muted: boolean;
   notificationsEnabled: boolean;
@@ -20,7 +20,7 @@ interface ChannelDetailsScreenProps {
 
 export function ChannelDetailsScreen({
   channel,
-  displayName,
+  participants,
   volume,
   muted,
   notificationsEnabled,
@@ -30,10 +30,6 @@ export function ChannelDetailsScreen({
   onBackToChannel,
   onLeaveChannel,
 }: ChannelDetailsScreenProps) {
-  const allParticipants = [
-    ...channel.participants,
-    { id: 'current-user', name: displayName, role: 'Listening' as const, online: true },
-  ];
 
   return (
     <div className="flex min-h-dvh flex-col justify-between bg-[var(--bg-canvas)]">
@@ -57,7 +53,7 @@ export function ChannelDetailsScreen({
 
         <div className="px-5 pt-6 pb-8 space-y-9">
           <ChannelSummaryCard channel={channel} />
-          <ParticipantsList participants={allParticipants} />
+          <ParticipantsList participants={participants} />
           <RadioPreferencesCard
             volume={volume}
             muted={muted}

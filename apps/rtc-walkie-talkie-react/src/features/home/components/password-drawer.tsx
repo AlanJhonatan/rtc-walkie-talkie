@@ -6,7 +6,7 @@ import type { Channel } from '../../../data/mockChannels';
 interface PasswordDrawerProps {
   channel: Channel | null;
   onClose: () => void;
-  onUnlock: (channel: Channel) => void;
+  onUnlock: (channel: Channel, password: string) => void;
 }
 
 export function PasswordDrawer({ channel, onClose, onUnlock }: PasswordDrawerProps) {
@@ -15,8 +15,9 @@ export function PasswordDrawer({ channel, onClose, onUnlock }: PasswordDrawerPro
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!channel) return;
+    const submittedPassword = password;
     setPassword('');
-    onUnlock(channel);
+    onUnlock(channel, submittedPassword);
   };
 
   return (
